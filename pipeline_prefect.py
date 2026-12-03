@@ -69,6 +69,27 @@ def evaluate_model_task(model, x_test, y_test):
     return evaluate_model(model, x_test, y_test)
 
 
+@task(name="Start FastAPI")
+def start_api_task():
+    run_command(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+        ]
+    )
+    
+    
+@flow(name="api")
+def api_flow():
+    start_api_task()
+
+
 @flow(name="Code_Check")
 def code_check_flow():
     install_dependencies_task()
@@ -110,7 +131,7 @@ def main():
 
     parser.add_argument(
         "--flow",
-        choices=["all", "train", "evaluate", "code_check"],
+        choices=["all", "train", "evaluate", "code_check", "api"],
         default="all",
         help=(
             "Select a workflow: "
@@ -131,7 +152,10 @@ def main():
         evaluate_flow("Churn_Modelling.csv", "classifier.joblib")
     elif args.flow == "code_check":
         code_check_flow()
-
+    elif args.flow == "api":
+        api_flow()
+    else:
+        raise ValueError(f"Unknown flow: {args.flow}")
 
 if __name__ == "__main__":
     main()
