@@ -5,6 +5,10 @@ from sklearn.metrics import classification_report, confusion_matrix
 import pandas as pd
 import joblib
 
+import mlflow
+import mlflow.sklearn
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+
 
 def prepare_data(date_filename):
     df = pd.read_csv(date_filename)
@@ -32,11 +36,14 @@ def prepare_data(date_filename):
     return x_train, x_test, y_train, y_test
 
 
-def train_model(x_train, y_train):
-    rf = RandomForestClassifier(n_estimators=100, random_state=1)
-    rf.fit(x_train, y_train)
+def train_model(x_train, y_train, n_estimators=100):
+    model = RandomForestClassifier(
+        n_estimators=n_estimators,
+        random_state=1,
+    )
 
-    return rf
+    model.fit(x_train, y_train)
+    return model
 
 
 def evaluate_model(model, x_test, y_test):
@@ -63,3 +70,36 @@ def load_model(filename):
     print("Model loaded successfully!")
 
     return model
+
+
+def log_experiment(model, x_test, y_test):
+    """Track model parameters, metrics, and artifact in MLflow."""
+
+    mlflow.set_tracking_uri("http://127.0.0.1:5000")
+    mlflow.set_experiment("Customer_Churn_Prediction")
+
+    predictions = model.predict(x_test)
+
+    accuracy = accuracy_score(y_test, predictions)
+    precision = precision_score(y_test, predictions, zero_division=0)
+    recall = recall_score(y_test, predictions, zero_division=0)
+    f1 = f1_score(y_test, predictions, zero_division=0)
+
+    with mlflow.start_run():
+        # Log model hyperparameters
+        mlflow.log_params(model.get_params())
+
+        # Log evaluation metrics
+        mlflow.log_metric("accuracy", accuracy)
+        mlflow.log_metric("precision", precision)
+        mlflow.log_metric("recall", recall)
+        mlflow.log_metric("f1_score", f1)
+
+        # Save trained model to MLflow
+        mlflow.sklearn.log_model(
+            sk_model=model,
+            name="random_forest_model",
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
+
+    print("Experiment successfully logged to MLflow!")

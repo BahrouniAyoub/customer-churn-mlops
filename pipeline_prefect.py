@@ -8,6 +8,7 @@ from model_pipeline import (
     save_model,
     load_model,
     evaluate_model,
+    log_experiment,
 )
 import argparse
 
@@ -83,8 +84,13 @@ def start_api_task():
             "8000",
         ]
     )
-    
-    
+
+
+@task(name="Log MLflow Experiment")
+def log_experiment_task(model, x_test, y_test):
+    log_experiment(model, x_test, y_test)
+
+
 @flow(name="api")
 def api_flow():
     start_api_task()
@@ -108,6 +114,7 @@ def all_flow(data_filename, model_filename):
     trained_model = train_task(x_train, y_train)
     save_model_task(trained_model, model_filename)
     evaluate_model_task(trained_model, x_test, y_test)
+    log_experiment_task(trained_model, x_test, y_test)
 
 
 @flow(name="train")
@@ -156,6 +163,7 @@ def main():
         api_flow()
     else:
         raise ValueError(f"Unknown flow: {args.flow}")
+
 
 if __name__ == "__main__":
     main()
